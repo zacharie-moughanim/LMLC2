@@ -1,0 +1,5 @@
+-Q . LMLCProofLogRel
+./MiniML.v
+./LogRel.v
+./ScottEncodings.v
+./CustomTactics.v
