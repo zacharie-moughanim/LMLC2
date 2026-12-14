@@ -1,10 +1,10 @@
-From Stdlib Require Import Utf8.
+From Stdlib Require Import Utf8 Nat.
 Require Export Autosubst.Autosubst.
 From Stdlib Require Import Relations.Relation_Definitions.
 Import Relation_Operators.
 From LMLCProofLogRel Require Import CustomTactics.
 
-Module MiniML.
+Module MiniMLIR.
 
   Inductive term : Type :=
     | MLFun : {bind term in term} → term
@@ -87,6 +87,30 @@ Module MiniML.
     
   Global Instance SubstLemmas_term : SubstLemmas term. derive. Qed.
 
+  Lemma extensionality_subst :
+    ∀ θ θ', (∀ x, θ x = θ' x) → (∀ M, M.[θ] = M.[θ']).
+  Proof.
+    intros θ θ' Hext_eq M.
+    induction M as [
+      body IHbody |
+      M IHM N IHN |
+      y |
+      |
+      |
+      C IHC M IHM N IHN |
+      M IHM N IHN |
+      M IHM |
+      M IHM |
+      τ M IHM |
+      M IHM N IHN
+    ] in θ, θ', Hext_eq |- *; asimpl; firstorder; try (f_equal; auto).
+    - eapply IHbody.
+      intros [|x]; auto; asimpl.
+      rewrite (Hext_eq x). reflexivity.
+    - eapply IHN.
+      intros [|x]; auto; asimpl.
+      rewrite (Hext_eq x). reflexivity.
+  Qed.
   (*
   
     Note:
@@ -156,7 +180,7 @@ Module MiniML.
   Reserved Notation "Γ '⊢' M ':' τ" (at level 20, M at next level, τ at next 
   level).
 
-  Inductive MiniMlTyping : typingEnv → term → type → Prop :=
+  Inductive typing : typingEnv → term → type → Prop :=
     | MLTypingVar (x : var) (Γ : typingEnv) (τ : type) :
       (Γ x = Some τ) → (Γ ⊢ (MLVar x) : τ)
     | MLTypingFun (Γ : typingEnv) (α β : type) (body : {bind term}) :
@@ -185,7 +209,7 @@ Module MiniML.
       (M : term) (N : {bind term in term}) (α : {bind type in type}) :
       (Γ ⊢ M : ∑ α) → ((typingEnv_enter_abs Γ α) ⊢ N : τ) →
       (Γ ⊢ open M in N : τ)
-  where "Γ '⊢' M ':' τ" := (MiniMlTyping Γ M τ).
+  where "Γ '⊢' M ':' τ" := (typing Γ M τ).
 
   (** OPERATIONAL SEMANTICS *)
 
@@ -555,4 +579,105 @@ Module MiniML.
     | open M in N => occurs_free_term x M ∨ occurs_free_term (S x) N
     end.
 
-End MiniML.
+  Definition closed_term (M : term) :=
+    ∀ (x : var), ¬ (occurs_free_term x M).
+
+  Lemma term_eq_var_LEM : ∀ (M : term) x, M = mlvar x ∨ M ≠ mlvar x.
+  Proof.
+    intros M x.
+    destruct M; try (right; intro eq; discriminate).
+    destruct (v =? x) eqn:eq.
+    + apply PeanoNat.Nat.eqb_eq in eq.
+      rewrite eq.
+      left. reflexivity.
+    + apply PeanoNat.Nat.eqb_neq in eq.
+      right.
+      intro eq'.
+      injection eq'.
+      intro eq_contra; auto.
+  Qed.
+
+  Lemma substitution_on_absent_variables_id :
+    ∀ (M : term) σ, (∀ n, σ n ≠ ids n → ¬ occurs_free_term n M) → M.[σ] = M.
+  Proof.
+    intros M.
+    induction M as [
+      body IHbody |
+      M IHM N IHN |
+      y |
+      |
+      |
+      C IHC M IHM N IHN |
+      M IHM N IHN |
+      M IHM |
+      M IHM |
+      τ M IHM |
+      M IHM N IHN
+    ]; intros σ Hnonocc.
+    - asimpl. f_equal. apply IHbody.
+      intros n eq.
+      unfold up in eq.
+      unfold ">>>" in eq.
+      unfold ".:" in eq.
+      destruct n as [|n'].
+      + exfalso. apply eq; reflexivity.
+      + specialize (Hnonocc n'). simpl in Hnonocc.
+        apply Hnonocc.
+        intros eq'.
+        rewrite eq' in eq.
+        simpl in eq.
+        apply eq. reflexivity.
+    - simpl.
+      rewrite IHM.
+      1: rewrite IHN.
+      1: reflexivity.
+      + firstorder.
+      + firstorder.
+    - simpl.
+      specialize (Hnonocc y).
+      specialize (term_eq_var_LEM (σ y) y) as [eq | neq].
+      + assumption.
+      + apply Hnonocc in neq. simpl in neq.
+        exfalso; apply neq; reflexivity.
+    - reflexivity.
+    - reflexivity.
+    - simpl.
+      rewrite IHC.
+      1: rewrite IHM.
+      1: rewrite IHN; [reflexivity|].
+      + intros n neq Hocc.
+        apply (Hnonocc n); firstorder.
+      + intros n neq Hocc.
+        apply (Hnonocc n); firstorder.
+      + intros n neq Hocc.
+        apply (Hnonocc n); firstorder.
+    - simpl.
+      rewrite IHM.
+      1: rewrite IHN.
+      1: reflexivity.
+      + firstorder.
+      + firstorder.
+    - simpl; rewrite IHM; [reflexivity|firstorder].
+    - simpl; rewrite IHM; [reflexivity|firstorder].
+    - simpl; rewrite IHM; [reflexivity|firstorder].
+    - simpl.
+      rewrite IHM.
+      1: rewrite IHN.
+      1: reflexivity.
+      + intros n eq Hocc.
+        unfold up in eq.
+        unfold ">>>" in eq.
+        unfold ".:" in eq.
+        destruct n as [|n'].
+        * exfalso. apply eq; reflexivity.
+        * specialize (Hnonocc n'). simpl in Hnonocc.
+          apply Hnonocc.
+          intros eq'.
+          rewrite eq' in eq.
+          simpl in eq.
+          apply eq. reflexivity.
+          right; assumption.
+      + firstorder.
+  Qed.
+
+End MiniMLIR.

@@ -1,5 +1,6 @@
 -Q . LMLCProofLogRel
-./MiniML.v
+./MiniMLIR.v
 ./LogRel.v
+./LogRelTyping.v
 ./ScottEncodings.v
 ./CustomTactics.v
