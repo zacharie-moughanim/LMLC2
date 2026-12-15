@@ -1,4 +1,4 @@
-From Stdlib Require Import Utf8 Nat.
+From Stdlib Require Import Utf8 Nat Lia.
 Require Export Autosubst.Autosubst.
 From Stdlib Require Import Relations.Relation_Definitions.
 Import Relation_Operators.
@@ -678,6 +678,289 @@ Module MiniMLIR.
           apply eq. reflexivity.
           right; assumption.
       + firstorder.
+  Qed.
+
+  Lemma occurs_free_term_subst :
+    ∀ M σ x y,
+      occurs_free_term x M → (σ x = ids y) → occurs_free_term y M.[σ].
+  Proof.
+    intros M.
+    induction M as [
+      body IHbody |
+      M IHM N IHN |
+      z |
+      |
+      |
+      C IHC M IHM N IHN |
+      M IHM N IHN |
+      M IHM |
+      M IHM |
+      τ M IHM |
+      M IHM N IHN
+    ]; intros σ x y Hocc eq.
+    - simpl. simpl in Hocc.
+      eapply IHbody; eauto.
+      asimpl.
+      rewrite eq.
+      reflexivity.
+    - simpl. simpl in Hocc.
+      destruct Hocc as [Hocc | Hocc]; [left | right]; eauto.
+    - simpl.
+      simpl in Hocc; subst.
+      rewrite eq.
+      simpl. reflexivity.
+    - tauto.
+    - tauto.
+    - simpl. simpl in Hocc.
+      destruct Hocc as [Hocc | [Hocc | Hocc]];
+        [left | right; left | right; right]; eauto.
+    - simpl. simpl in Hocc.
+      destruct Hocc as [Hocc | Hocc]; [left | right]; eauto.
+    - simpl; eauto.
+    - simpl; eauto.
+    - simpl. eauto.
+    - simpl.
+      destruct Hocc as [Hocc | Hocc]; [left | right].
+      + eauto.
+      + eapply IHN.
+        * apply Hocc.
+        * asimpl. rewrite eq. reflexivity.
+  Qed.
+
+  Lemma closed_term_if B M N :
+    closed_term B → closed_term M → closed_term N →
+    closed_term (mlif B then M else N).
+  Proof.
+    intros.
+    intros x Hocc.
+    firstorder.
+  Qed.
+
+  Lemma closed_term_app M N :
+    closed_term M → closed_term N →
+    closed_term (ml(M) N).
+  Proof.
+    intros.
+    intros x Hocc.
+    firstorder.
+  Qed.
+
+  Lemma closed_term_pack τ M :
+    closed_term M →
+    closed_term pack⟨τ, M⟩.
+  Proof.
+    intros.
+    intros x Hocc.
+    firstorder.
+  Qed.
+
+  Lemma closed_term_true :
+    closed_term mltrue.
+  Proof.
+    firstorder.
+  Qed.
+
+  Lemma closed_term_false :
+    closed_term mlfalse.
+  Proof.
+    firstorder.
+  Qed.
+
+  Lemma closed_term_pair M N :
+    closed_term M → closed_term N →
+    closed_term ⟨M, N⟩.
+  Proof.
+    intros.
+    intros x Hocc.
+    firstorder.
+  Qed.
+
+  Lemma closed_term_fst M :
+    closed_term M →
+    closed_term (mlfst M).
+  Proof.
+    intros.
+    intros x Hocc.
+    firstorder.
+  Qed.
+
+  Lemma closed_term_snd M :
+    closed_term M →
+    closed_term (mlsnd M).
+  Proof.
+    intros.
+    intros x Hocc.
+    firstorder.
+  Qed.
+  
+  Lemma occurs_free_term_subst_injection :
+    ∀ M n σ (σinv : var → var),
+      (∀ x, ∃ y, σ x = ids y ∧ σinv y = x) →
+      occurs_free_term n M.[σ] → occurs_free_term (σinv n) M.
+  Proof.
+    intros M.
+    induction M as [
+      body IHbody |
+      M IHM N IHN |
+      z |
+      |
+      |
+      C IHC M IHM N IHN |
+      M IHM N IHN |
+      M IHM |
+      M IHM |
+      τ M IHM |
+      M IHM N IHN
+    ]; intros n σ σinv Hinv Hocc.
+    - simpl. simpl in Hocc.
+      specialize (IHbody (S n) (up σ)
+        (λ n, match n with | 0 => 0 | S n' => S (σinv n') end)
+      ).
+      fwd IHbody.
+      + intros [|x]; asimpl.
+        * exists 0. tauto.
+        * destruct (Hinv x) as (y & eq1 & eq2).
+          rewrite eq1.
+          simpl.
+          exists (S y). rewrite eq2.
+          tauto.
+      + asimpl in IHbody.
+        apply IHbody.
+        assumption.
+    - simpl. simpl in Hocc.
+      destruct Hocc as [Hocc | Hocc]; [left | right]; eauto.
+    - simpl.
+      simpl in Hocc; subst.
+      destruct (Hinv z) as (y & eq1 & eq2).
+      rewrite eq1 in Hocc.
+      simpl in Hocc; subst.
+      reflexivity.
+    - tauto.
+    - tauto.
+    - simpl. simpl in Hocc.
+      destruct Hocc as [Hocc | [Hocc | Hocc]];
+        [left | right; left | right; right]; eauto.
+    - simpl. simpl in Hocc.
+      destruct Hocc as [Hocc | Hocc]; [left | right]; eauto.
+    - simpl; eauto.
+    - simpl; eauto.
+    - simpl. eauto.
+    - simpl.
+      destruct Hocc as [Hocc | Hocc]; [left | right].
+      + eauto.
+      + specialize (IHN (S n) (up σ)
+          (λ n, match n with | 0 => 0 | S n' => S (σinv n') end)
+        ).
+        fwd IHN.
+        * intros [|x]; asimpl.
+          -- exists 0. tauto.
+          -- destruct (Hinv x) as (y & eq1 & eq2).
+            rewrite eq1.
+            simpl.
+            exists (S y). rewrite eq2.
+            tauto.
+        * asimpl in IHN.
+          apply IHN.
+          assumption.
+  Qed.
+
+  Lemma occurs_free_subst x M σ :
+    occurs_free_term x M.[σ] ↔
+    (
+      (∃ y, occurs_free_term y M ∧ occurs_free_term x (σ y))
+    ).
+  Proof.
+    induction M as [
+      body IHbody |
+      M IHM N IHN |
+      z |
+      |
+      |
+      C IHC M IHM N IHN |
+      M IHM N IHN |
+      M IHM |
+      M IHM |
+      τ M IHM |
+      M IHM N IHN
+    ] in x, σ |- *.
+    2, 3, 4, 5, 6, 7: asimpl; firstorder.
+    3, 4, 5: asimpl; firstorder.
+    - split; intros Hocc.
+      + simpl in Hocc.
+        specialize (IHbody (S x) (up σ)) as [IHbody _].
+        apply IHbody in Hocc.
+        asimpl.
+        destruct Hocc as (y & Hocc & Hocc').
+        destruct y as [|y'].
+        -- simpl in Hocc'. discriminate.
+        -- exists y'. split; auto.
+          asimpl in Hocc'.
+          specialize (
+            occurs_free_term_subst_injection
+              (σ y') (S x) (ren (+1)) (λ x, x - 1)
+          ) as H.
+          fwd H.
+          {
+            clear.
+            intros x.
+            asimpl.
+            exists (S x).
+            split; auto; lia.
+          }
+          apply H in Hocc'.
+          replace x with (S x - 1) by lia.
+          assumption.
+      + asimpl. specialize (IHbody (S x) (up σ)) as [_ IHbody].
+        apply IHbody.
+        destruct Hocc as (y & Hocc).
+        asimpl in Hocc. exists (S y).
+        split.
+        -- tauto.
+        -- destruct Hocc as [_ Hocc].
+          asimpl.
+          eapply occurs_free_term_subst.
+          1: apply Hocc.
+          asimpl. reflexivity.
+    - asimpl; firstorder; congruence.
+    - asimpl. split.
+      + intros [Hocc | Hocc].
+        * firstorder.
+        * simpl in Hocc.
+          specialize (IHN (S x) (up σ)) as [IHN _].
+          apply IHN in Hocc.
+          asimpl.
+          destruct Hocc as (y & Hocc & Hocc').
+          destruct y as [|y'].
+          -- simpl in Hocc'. discriminate.
+          -- exists y'. split; auto.
+            asimpl in Hocc'.
+            specialize (
+              occurs_free_term_subst_injection
+                (σ y') (S x) (ren (+1)) (λ x, x - 1)
+            ) as H.
+            fwd H.
+            {
+              clear.
+              intros x.
+              asimpl.
+              exists (S x).
+              split; auto; lia.
+            }
+            apply H in Hocc'.
+            replace x with (S x - 1) by lia.
+            assumption.
+      + intros (y & [Hocc | Hocc] & Hocc').
+        * firstorder.
+        * asimpl. specialize (IHN (S x) (up σ)) as [_ IHN].
+          right.
+          apply IHN.
+          asimpl in Hocc. exists (S y).
+          split.
+          -- tauto.
+          -- asimpl.
+            eapply occurs_free_term_subst.
+            1: apply Hocc'.
+            asimpl. reflexivity.
   Qed.
 
 End MiniMLIR.

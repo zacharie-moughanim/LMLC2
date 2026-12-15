@@ -34,7 +34,7 @@ Module MiniMLLogRel.
       | MLFalse, MLFalse => True
       | _, _ => False
       end
-    | mltvar x => Φ x M N ∧ value M ∧ value N
+    | mltvar x => Φ x M N ∧ value M ∧ value N ∧ closed_term M ∧ closed_term N
     | α ×T β =>
       match M, N with
       | ⟨M1,M2⟩, ⟨N1,N2⟩ => M1 ≃v(Φ) N1 ; α ∧ M2 ≃v(Φ) N2 ; β
@@ -43,6 +43,7 @@ Module MiniMLLogRel.
     | α →T β =>
       match M, N with
       | mlλ M', mlλ N' =>
+        closed_term (mlλ M') ∧ closed_term (mlλ N') ∧
         ∀ (v v' : term),
           v ≃v(Φ) v' ; α →
           (∃ (u u' : term),
@@ -80,6 +81,81 @@ Module MiniMLLogRel.
 
   Notation "Γ '⊢' M '≃(' Φ ')' N ';' τ" := (logRel Γ Φ M N τ) (at level 20, τ at next level).
 
+  (** PROPERTIES OF LOGICAL RELATIONS *)
+
+  Lemma logrelvalue_logrel :
+    ∀ Φ M N τ, (M ≃v(Φ) N ; τ) → (M ≃(Φ) N ; τ).
+  Proof.
+    intros Φ M N τ H.
+    eexists; eexists.
+    repeat split.
+    1, 2: apply rt_refl.
+    assumption.
+  Qed.
+
+  Lemma logrelclosed_closed_l :
+    ∀ Φ v v' τ,
+      v ≃v(Φ) v' ; τ → closed_term v.
+  Proof.
+    intros Φ v v' τ.
+    induction τ as [
+      |
+      α IHα β IHβ |
+      α IHα β IHβ |
+      X |
+      α IHα
+    ] in Φ, v, v' |- *; intros Hrel.
+    - destruct v; destruct v'; try (exfalso; assumption);
+      intros x contra; simpl in contra; assumption.
+    - destruct v; destruct v'; try (exfalso; assumption).
+      simpl in Hrel.
+      tauto.
+    - destruct v; destruct v'; try (exfalso; assumption).
+      destruct Hrel as [Hrel1 Hrel2].
+      specialize (IHα Φ _ _ Hrel1).
+      specialize (IHβ Φ _ _ Hrel2).
+      intros x Hocc.
+      destruct Hocc as [Hocc | Hocc]; [eapply IHα|eapply IHβ]; apply Hocc.
+    - simpl in Hrel. tauto.
+    - destruct v; destruct v'; try (exfalso; assumption).
+      destruct Hrel as [R Hrel].
+      specialize (IHα (Φ ⊌ R) _ _ Hrel).
+      intros x Hocc. simpl in Hocc.
+      eapply IHα.
+      apply Hocc.
+  Qed.
+
+  Lemma logrelclosed_closed_r :
+    ∀ Φ v v' τ,
+      v ≃v(Φ) v' ; τ → closed_term v'.
+  Proof.
+    intros Φ v v' τ.
+    induction τ as [
+      |
+      α IHα β IHβ |
+      α IHα β IHβ |
+      X |
+      α IHα
+    ] in Φ, v, v' |- *; intros Hrel.
+    - destruct v; destruct v'; try (exfalso; assumption);
+      intros x contra; simpl in contra; assumption.
+    - destruct v; destruct v'; try (exfalso; assumption).
+      simpl in Hrel.
+      tauto.
+    - destruct v; destruct v'; try (exfalso; assumption).
+      destruct Hrel as [Hrel1 Hrel2].
+      specialize (IHα Φ _ _ Hrel1).
+      specialize (IHβ Φ _ _ Hrel2).
+      intros x Hocc.
+      destruct Hocc as [Hocc | Hocc]; [eapply IHα|eapply IHβ]; apply Hocc.
+    - simpl in Hrel. tauto.
+    - destruct v; destruct v'; try (exfalso; assumption).
+      destruct Hrel as [R Hrel].
+      specialize (IHα (Φ ⊌ R) _ _ Hrel).
+      intros x Hocc. simpl in Hocc.
+      eapply IHα.
+      apply Hocc.
+  Qed.
   
   (* Logical relations closed by antireduction *)
 
@@ -142,7 +218,7 @@ Module MiniMLLogRel.
     - destruct v as [body | | | | | | v1 v2 | | | |];
       destruct v' as [body' | | | | | | v1' v2' | | | |];
       simpl in Hrel; try (exfalso; apply Hrel).
-      destruct Hrel as [Hrel1 Hrel2].
+      destruct Hrel as (Hrel1 & Hrel2).
       constructor.
       + eapply IHα.
         apply Hrel1.
@@ -154,7 +230,7 @@ Module MiniMLLogRel.
       destruct v' as [| | | | | | | | | τ' M' |];
       simpl in Hrel; try (exfalso; apply Hrel).
       constructor.
-      destruct Hrel as [R Hrel].
+      destruct Hrel as (R & Hrel).
       eapply IHα.
       apply Hrel.
     Qed.
@@ -180,19 +256,19 @@ Module MiniMLLogRel.
     - destruct v as [body | | | | | | v1 v2 | | | |];
       destruct v' as [body' | | | | | | v1' v2' | | | |];
       simpl in Hrel; try (exfalso; apply Hrel).
-      destruct Hrel as [Hrel1 Hrel2].
+      destruct Hrel as (Hrel1 & Hrel2).
       constructor.
       + eapply IHα.
         apply Hrel1.
       + eapply IHβ.
         apply Hrel2.
-    - simpl in Hrel. destruct Hrel as (HΦ & Hval1 & Hval2).
+    - simpl in Hrel. destruct Hrel as (HΦ & Hval1 & Hval2 & _ & _).
       assumption.
     - destruct v as [| | | | | | | | | τ M |];
       destruct v' as [| | | | | | | | | τ' M' |];
       simpl in Hrel; try (exfalso; apply Hrel).
       constructor.
-      destruct Hrel as [R Hrel].
+      destruct Hrel as (R & Hrel).
       eapply IHα.
       apply Hrel.
   Qed.
@@ -217,6 +293,7 @@ Module MiniMLLogRel.
   Proof.
     intros Φ.
     unfold closedLogRelValue.
+    repeat split;
     constructor.
   Qed.
 
@@ -225,16 +302,19 @@ Module MiniMLLogRel.
   Proof.
     intros Φ.
     unfold closedLogRelValue.
+    repeat split;
     constructor.
   Qed.
 
   Lemma closedLogRelValue_fun (F1 F2 : term) (α β : type) Φ :
     (∀ (v1 v2 : term),
       v1 ≃v(Φ) v2 ; α → (F1.[v1/] ≃(Φ) F2.[v2/] ; β)) →
+    closed_term (mlλ F1) → closed_term (mlλ F2) →
       (mlλ F1 ≃v(Φ) mlλ F2 ; (α →T β)).
   Proof.
-    intro H.
+    intros H Hclosed1 Hclosed2.
     simpl.
+    repeat split. 1, 2: assumption.
     intros v v' Hequiv_vv'.
     specialize (H v v' Hequiv_vv') as (u1 & u2 & Hred1 & Hred2 & Hequiv_u).
     exists u1, u2.
@@ -270,12 +350,11 @@ Module MiniMLLogRel.
       2: {
         specialize (Himpl 0 α).
         fwd Himpl; [reflexivity|].
-        (* destruct Himpl as (Hclosed & Hclosed' & _).
+        specialize (logrelclosed_closed_l _ _ _ _ Himpl) as Hclosed.
         rewrite substitution_on_absent_variables_id; [reflexivity|].
         intros n eq Hocc.
         eapply Hclosed.
-        apply Hocc. *)
-        admit.
+        apply Hocc.
       }
       apply extensionality_subst.
       intros [|x]; auto.
@@ -286,13 +365,11 @@ Module MiniMLLogRel.
       2: {
         specialize (Himpl 0 α).
         fwd Himpl; [reflexivity|].
-        (* destruct Himpl as (Hclosed & Hclosed' & _).
+        specialize (logrelclosed_closed_r _ _ _ _ Himpl) as Hclosed.
         rewrite substitution_on_absent_variables_id; [reflexivity|].
-        intros n eq Hocc'.
-        eapply Hclosed'.
-        apply Hocc'. *)
-
-        admit.
+        intros n eq Hocc.
+        eapply Hclosed.
+        apply Hocc.
       }
       apply extensionality_subst.
       intros [|x]; auto.
@@ -300,19 +377,20 @@ Module MiniMLLogRel.
     rewrite eqF1, eqF2.
     asimpl in H.
     assumption.
-  Abort.
+  Qed.
 
   Lemma closedLogRelFun_iff Φ :
     ∀ (v v' : term) (α β : type),
+    closed_term v → closed_term v' →
     v ≃v(Φ) v' ; (α →T β) ↔
     (∃ F1 F2, v = mlλ F1 ∧ v' = mlλ F2 ∧
       ∀ (v_arg1 v_arg2 : term),
         v_arg1 ≃v(Φ) v_arg2 ; α →
         (F1.[v_arg1/] ≃(Φ) F2.[v_arg2/] ; β)).
   Proof.
-    intros v v'.
+    intros v v' α β Hclosed Hclosed'.
     split.
-    - intro H. simpl in H.
+    - intros H. simpl in H.
       destruct v; destruct v'; auto; try (exfalso; assumption).
       eexists. eexists.
       repeat split.
@@ -321,6 +399,7 @@ Module MiniMLLogRel.
       assumption.
     - intros (F1 & F2 & eq1 & eq2 & H); subst.
       apply closedLogRelValue_fun.
+      2, 3: assumption.
       apply H.
   Qed.
 
@@ -331,7 +410,8 @@ Module MiniMLLogRel.
   Proof.
     intros HrelF HrelA.
     intros θ θ' Himpl.
-    specialize (HrelF θ θ' Himpl) as (vf & vf' & Hredsf & Hredsf' & Hrel).
+    specialize (HrelF θ θ' Himpl) as
+      (vf & vf' & Hredsf & Hredsf' & Hrel).
     destruct vf as [body| | | | | | | | | | ];
     destruct vf' as [body'| | | | | | | | | | ]; try (exfalso; assumption).
     apply logrel_closed_by_antireduction with
@@ -356,11 +436,7 @@ Module MiniMLLogRel.
     1: eapply logrel_value_is_value_l.
     2: eapply logrel_value_is_value_r.
     1, 2: apply HrelA.
-    specialize (closedLogRelFun_iff Φ (mlλ body) (mlλ body') α β) as [H _].
-    apply H in Hrel as (F1' & F2' & eq1 & eq2 & Hrel).
-    injection eq1; injection eq2; intros eq1' eq2'; subst.
-    clear eq1 eq2 H.
-    apply Hrel.
+    eapply Hrel.
     assumption.
   Qed.
 
@@ -488,51 +564,6 @@ Module MiniMLLogRel.
     - intros (α & β & M' & N' & R & eq1 & eq2 & Hrel).
       subst. simpl. exists R; auto.
   Qed.
-
-  (** PROPERTIES OF LOGICAL RELATIONS *)
-
-  Lemma logrelvalue_logrel :
-    ∀ Φ M N τ, (M ≃v(Φ) N ; τ) → (M ≃(Φ) N ; τ).
-  Proof.
-    intros Φ M N τ H.
-    eexists; eexists.
-    repeat split.
-    1, 2: apply rt_refl.
-    assumption.
-  Qed.
-
-  (* Lemma logrelclosed_closed :
-    ∀ Φ v v' τ, (* todo add restriction on Φ *)
-      (∀ α, occurs_free α τ → ∀ u u', Φ α u u' → closed_term u ∧ closed_term u') →
-      v ≃v(Φ) v' ; τ → closed_term v.
-  Proof.
-    intros Φ v v' τ.
-    induction τ as [
-      |
-      α IHα β IHβ |
-      α IHα β IHβ |
-      X |
-      α IHα
-    ] in Φ, v, v' |- *; intros HΦ Hrel.
-    - destruct v; destruct v'; try (exfalso; assumption);
-      intros x contra; simpl in contra; assumption.
-    - destruct v; destruct v'; try (exfalso; assumption).
-      simpl in Hrel.
-      admit.
-    - destruct v; destruct v'; try (exfalso; assumption).
-      destruct Hrel as [Hrel1 Hrel2].
-      specialize (IHα Φ _ _).
-      specialize (IHβ Φ _ _ Hrel2).
-      intros x Hocc.
-      destruct Hocc as [Hocc | Hocc]; [eapply IHα|eapply IHβ]; apply Hocc.
-    - simpl in Hrel. admit. (* condition to add on Φ *)
-    - destruct v; destruct v'; try (exfalso; assumption).
-      destruct Hrel as [R Hrel].
-      specialize (IHα (Φ ⊌ R) _ _ Hrel).
-      intros x Hocc. simpl in Hocc.
-      eapply IHα.
-      apply Hocc.
-  Qed. *)
   
   (** Compatibility of logrel with update_logrel *)
   Definition zero_freed_term (M : term) : term := M.[ren (+1)].
@@ -543,6 +574,7 @@ Module MiniMLLogRel.
     | |- (?A ≃v(?F) ?B ; ?T1 ×T ?T2) => apply closedLogRelValue_pair
     | |- (?A ≃v(?F) ?B ; ?T1 →T ?T2) => apply closedLogRelValue_fun
     | |- (?A ≃v(?F) ?B ; ∑ ?T2) => apply closedLogRelValue_Exists
+    | |- (?A ≃v(?F) mlfalse ; mltbool) => apply closesdLogRelValue_false
     | |- (?A ≃v(?F) ?B ; mltbool) => try apply closesdLogRelValue_true; try apply closesdLogRelValue_false
     end.
 
@@ -579,7 +611,8 @@ Module MiniMLLogRel.
         destruct v as [body | | | | | | | | | |];
         destruct v' as [body' | | | | | | | | | |];
         simpl in Hrel; try (exfalso; apply Hrel).
-        constructor_logrelv.
+        destruct Hrel as (Hclosed & Hclosed' & Hrel).
+        constructor_logrelv. 2, 3: assumption.
         intros arg1 arg2 Hrelarg.
         specialize (Hrel arg1 arg2).
         fwd Hrel.
@@ -603,6 +636,8 @@ Module MiniMLLogRel.
         destruct v' as [body' | | | | | | | | | |];
         simpl in Hrel; try (exfalso; apply Hrel).
         simpl.
+        destruct Hrel as (Hclosed & Hclosed' & Hrel).
+        repeat split. 1, 2: assumption.
         intros arg1 arg2 Hrelarg.
         specialize (Hrel arg1 arg2).
         fwd Hrel.
@@ -674,6 +709,8 @@ Module MiniMLLogRel.
         exists v, v'.
         specialize (logrel_value_is_value_l _ _ _ _ Hrel) as Hval.
         specialize (logrel_value_is_value_r _ _ _ _ Hrel) as Hval'.
+        specialize (logrelclosed_closed_l _ _ _ _ Hrel) as Hclosed.
+        specialize (logrelclosed_closed_r _ _ _ _ Hrel) as Hclosed'.
         repeat split; auto.
         fwd (HlinkRels X).
         { simpl. reflexivity. }
@@ -685,6 +722,8 @@ Module MiniMLLogRel.
         exists v, v'.
         specialize (logrel_value_is_value_l _ _ _ _ Hrel) as Hval.
         specialize (logrel_value_is_value_r _ _ _ _ Hrel) as Hval'.
+        specialize (logrelclosed_closed_l _ _ _ _ Hrel) as Hclosed.
+        specialize (logrelclosed_closed_r _ _ _ _ Hrel) as Hclosed'.
         repeat split; auto.
         fwd (HlinkRels X).
         { reflexivity. }
