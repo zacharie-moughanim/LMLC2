@@ -566,9 +566,6 @@ Module MiniMLLogRel.
   Qed.
   
   (** Compatibility of logrel with update_logrel *)
-  Definition zero_freed_term (M : term) : term := M.[ren (+1)].
-  Definition zero_freed_type (τ : type) : type := τ.[ren (+1)].
-
   Ltac constructor_logrelv :=
     match goal with
     | |- (?A ≃v(?F) ?B ; ?T1 ×T ?T2) => apply closedLogRelValue_pair

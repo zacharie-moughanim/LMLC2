@@ -54,19 +54,6 @@ Module MiniMLIR.
 
   Notation "M '.{' i '/' n '}'" := (tuple_get i n M) (at level 1).
 
-  Definition typsubst_toplevel (N : type) :=
-    fun x =>
-      match x with
-      | 0 => N
-      | _ => MLTVar x
-      end.
-  Definition subst_toplevel (N : term) :=
-    fun x =>
-      match x with
-      | 0 => N
-      | _ => MLVar x
-      end.
-
   (* Substitution lemmas for Autosubst *)
   Global Instance Ids_type : Ids type. derive. Defined.
   Global Instance Rename_type : Rename type. derive. Defined.
@@ -111,6 +98,10 @@ Module MiniMLIR.
       intros [|x]; auto; asimpl.
       rewrite (Hext_eq x). reflexivity.
   Qed.
+
+  Definition zero_freed_term (M : term) : term := M.[ren (+1)].
+  Definition zero_freed_type (τ : type) : type := τ.[ren (+1)].
+
   (*
   
     Note:
@@ -139,7 +130,7 @@ Module MiniMLIR.
       asimpl. reflexivity.
     Qed.
     
-    Definition truc := ((MLPack (MLTVar 0) MLTrue)).|[typsubst_toplevel MLTBool].
+    Definition truc := ((MLPack (MLTVar 0) MLTrue)).|[MLTBool/].
     Goal (truc = MLPack MLTBool MLTrue).
     Proof.
       unfold truc. simpl. reflexivity.
@@ -177,6 +168,13 @@ Module MiniMLIR.
     | S v' => Γ v'
     end.
 
+  Definition zero_freed_typenv (Γ : typingEnv) : typingEnv :=
+    fun x =>
+      match Γ x with
+      | None => None
+      | Some τ => Some (zero_freed_type τ)
+      end.
+  
   Reserved Notation "Γ '⊢' M ':' τ" (at level 20, M at next level, τ at next 
   level).
 
@@ -203,11 +201,11 @@ Module MiniMLIR.
       (Γ ⊢ M : α ×T β) →
       (Γ ⊢ mlsnd M : β)
     | MLTypingPack (Γ : typingEnv) (τ : type) (M : term) (α : {bind type in type}) :
-      (Γ ⊢ M : α.[typsubst_toplevel τ]) →
+      (Γ ⊢ M : α.[τ/]) →
       (Γ ⊢ pack⟨τ,M⟩ : ∑ α)
     | MLTypingOpen (Γ : typingEnv) (τ : type)
       (M : term) (N : {bind term in term}) (α : {bind type in type}) :
-      (Γ ⊢ M : ∑ α) → ((typingEnv_enter_abs Γ α) ⊢ N : τ) →
+      (Γ ⊢ M : ∑ α) → ((typingEnv_enter_abs (zero_freed_typenv Γ) α) ⊢ N : zero_freed_type τ) →
       (Γ ⊢ open M in N : τ)
   where "Γ '⊢' M ':' τ" := (typing Γ M τ).
 
@@ -961,6 +959,48 @@ Module MiniMLIR.
             eapply occurs_free_term_subst.
             1: apply Hocc'.
             asimpl. reflexivity.
+  Qed.
+
+  Lemma typing_closes_term :
+    ∀ Γ M τ,
+      Γ ⊢ M : τ →
+      ∀ x : nat, occurs_free_term x M → ∃ τ : type, Γ x = Some τ.
+  Proof.
+    intros Γ M τ Htyp.
+      induction Htyp as [
+      x Γ τ eqenv |
+      Γ α β body Htypbody IH |
+      Γ α β f arg Htypf IHf Htyparg IHarg |
+      Γ |
+      Γ |
+      Γ B M N τ HtypB IHB HtypM IHM HtypN IHN |
+      Γ M N α β HtypM IHM HtypN IHN |
+      Γ M α β HtypM IHM |
+      Γ M α β HtypM IHM |
+      Γ τ M α HtypM IHM |
+      Γ τ M N α HtypM IHM HtypN IHN
+    ].
+    3, 4, 5, 6, 7: asimpl; firstorder.
+    3, 4, 5: asimpl; firstorder.
+    - intros y Hocc.
+      exists τ.
+      congruence.
+    - intros x Hocc.
+      simpl in Hocc.
+      specialize (IH (S x) Hocc) as [τ H].
+      exists τ.
+      simpl in H.
+      assumption.
+    - simpl. intros x [Hocc | Hocc].
+      + specialize (IHM _ Hocc). tauto.
+      + simpl in Hocc.
+        specialize (IHN (S x) Hocc) as [τ' H].
+        simpl in H.
+        destruct (Γ x) as [?|] eqn:eq.
+        * eexists. reflexivity.
+        * unfold zero_freed_typenv in H.
+          rewrite eq in H.
+          discriminate.
   Qed.
 
 End MiniMLIR.

@@ -286,32 +286,144 @@ Proof.
 Qed.
 
 Lemma semantic_typing_typsubst :
-  ∀ Φ v v' α τ,
-    v ≃v(Φ) v' ; α.[typsubst_toplevel τ] →
-    v ≃v(Φ ⊌ (λ v v' : term, v ≃v( Φ) v'; τ)) v' ; α.
+  ∀ Φ Ψ v v' α σ,
+    (∀ x w w',
+      Ψ x w w' ∧ value w ∧ value w' ∧ closed_term w ∧ closed_term w' ↔
+      w ≃v(Φ) w' ; (σ x)) →
+    v ≃v(Φ) v' ; α.[σ] ↔
+    v ≃v(Ψ) v' ; α.
 Proof.
-  intros Φ v v' α.
+  intros Φ Ψ v v' α.
   induction α as [
     |
     α IHα β IHβ |
     α IHα β IHβ |
     X |
     α IHα
-  ] in Φ, v, v' |- *; intros τ Hrel.
-  - asimpl in Hrel.
-    destruct v; destruct v'; try (exfalso; assumption); auto.
-  - asimpl in Hrel.
-    destruct v; destruct v'; try (exfalso; assumption); auto.
-    destruct Hrel as (Hclosed & Hclosed' & Hrel).
-    simpl.
-    repeat split.
-    1, 2: auto.
-    intros arg arg' Hrelarg.
-  Abort.
+  ] in Φ, Ψ, v, v' |- *; intros σ Htypenv.
+  - split.
+    all: intros Hrel; asimpl in Hrel.
+    all: destruct v; destruct v'; try (exfalso; assumption); auto.
+  - split.
+    all: intros Hrel; asimpl in Hrel.
+    all: destruct v; destruct v'; try (exfalso; assumption).
+    all: destruct Hrel as (Hclosed & Hclosed' & Hrel).
+    + simpl. repeat split; auto.
+      intros arg arg' Hrelarg.
+      specialize (Hrel arg arg').
+      fwd Hrel.
+      {
+        rewrite IHα.
+        - try_apply.
+        - tauto.
+      }
+      destruct Hrel as (u & u' & Hreds & Hreds' & Hrel).
+      exists u, u'.
+      repeat split; auto.
+      rewrite <- IHβ.
+      * try_apply.
+      * tauto.
+    + simpl. repeat split; auto.
+      intros arg arg' Hrelarg.
+      specialize (Hrel arg arg').
+      fwd Hrel.
+      {
+        rewrite <- IHα.
+        - try_apply.
+        - tauto.
+      }
+      destruct Hrel as (u & u' & Hreds & Hreds' & Hrel).
+      exists u, u'.
+      repeat split; auto.
+      rewrite IHβ.
+      * try_apply.
+      * tauto.
+  - split.
+    all: intros Hrel;
+      destruct v; destruct v'; try (exfalso; assumption).
+    + destruct Hrel as [Hrel1 Hrel2].
+      rewrite (IHα Φ Ψ _ _ _ Htypenv) in Hrel1.
+      rewrite (IHβ Φ Ψ _ _ _ Htypenv) in Hrel2.
+      simpl. tauto.
+    + destruct Hrel as [Hrel1 Hrel2].
+      rewrite <- (IHα Φ Ψ _ _ _ Htypenv) in Hrel1.
+      rewrite <- (IHβ Φ Ψ _ _ _ Htypenv) in Hrel2.
+      simpl. tauto.
+  - simpl. split; intros Hrel.
+    + simpl.
+      rewrite Htypenv.
+      assumption.
+    + rewrite <- Htypenv. tauto.
+  - split.
+    all: intros Hrel; asimpl in Hrel.
+    all: destruct v; destruct v'; try (exfalso; assumption); auto.
+    + simpl. destruct Hrel as [R Hrel].
+      exists R.
+      rewrite (IHα) in Hrel.
+      * apply Hrel.
+      * intros [|x] w w'.
+        -- simpl. tauto.
+        -- simpl.
+          replace (up σ (S x)) with (zero_freed_type (σ x)).
+          2: {
+            asimpl.
+            unfold zero_freed_type.
+            reflexivity.
+          }
+          split.
+          ++ intros H.
+            apply logrel_of_value_logrelvalue.
+            1, 2: tauto.
+            rewrite logrel_update_logrel_zero_freed.
+            apply logrelvalue_logrel.
+            rewrite <- Htypenv.
+            assumption.
+          ++ intros H.
+            assert (H' : w ≃v( Φ ⊌ R) w'; zero_freed_type (σ x)) by assumption.
+            apply logrelvalue_logrel in H.
+            rewrite logrel_update_logrel_zero_freed in H.
+            rewrite Htypenv.
+            apply logrel_of_value_logrelvalue.
+            1: eapply logrel_value_is_value_l.
+            2: eapply logrel_value_is_value_r.
+            1, 2: try_apply.
+            assumption.
+    + simpl. destruct Hrel as [R Hrel].
+      exists R.
+      rewrite <- (IHα) in Hrel.
+      * apply Hrel.
+      * intros [|x] w w'.
+        -- simpl. tauto.
+        -- simpl.
+          replace (up σ (S x)) with (zero_freed_type (σ x)).
+          2: {
+            asimpl.
+            unfold zero_freed_type.
+            reflexivity.
+          }
+          split.
+          ++ intros H.
+            apply logrel_of_value_logrelvalue.
+            1, 2: tauto.
+            rewrite logrel_update_logrel_zero_freed.
+            apply logrelvalue_logrel.
+            rewrite <- Htypenv.
+            assumption.
+          ++ intros H.
+            assert (H' : w ≃v( Φ ⊌ R) w'; zero_freed_type (σ x)) by assumption.
+            apply logrelvalue_logrel in H.
+            rewrite logrel_update_logrel_zero_freed in H.
+            rewrite Htypenv.
+            apply logrel_of_value_logrelvalue.
+            1: eapply logrel_value_is_value_l.
+            2: eapply logrel_value_is_value_r.
+            1, 2: try_apply.
+            assumption.
+Qed.
 
 
 Lemma semantic_typing_pack Γ α (τ : type) (M M' : term) Φ :
-  (Γ ⊢ M ≃(Φ) M' ; α.[typsubst_toplevel τ]) →
+  (Γ ⊢ M ≃(Φ) M' ; α.[τ/]) →
   (Γ ⊢ pack⟨τ, M⟩ ≃(Φ) pack⟨τ, M'⟩ ; ∑ α).
 Proof.
   intros HM.
@@ -332,27 +444,105 @@ Proof.
   }
   asimpl.
   exists (λ v v', v ≃v(Φ) v' ; τ).
+  clear HredsM HredsM' M M' Himpl θ θ' Γ.
+  rewrite <- (semantic_typing_typsubst).
+  - try_apply.
+  - intros [|X] w w'; asimpl.
+    + split.
+      * tauto.
+      * intros H. repeat split; auto.
+        1: eapply logrel_value_is_value_l.
+        2: eapply logrel_value_is_value_r.
+        3: eapply logrelclosed_closed_l.
+        4: eapply logrelclosed_closed_r.
+        all: try_apply.
+    + simpl. tauto.
+Qed.
 
-Abort.
-
-Print typing.
-Lemma semantic_typing_open Γ τ α (M M' : term) (N N' : {bind term in term}) Φ :
-  (Γ ⊢ M ≃(Φ) M' ; ∑ τ) →
-  (∀ R, typingEnv_enter_abs Γ τ ⊢ N ≃(Φ ⊌ R) N' ; α) →
-  (Γ ⊢ open M in N ≃(Φ) open M' in N' ; α).
+Lemma closed_semantic_typing_open τ α (M M' : term) (N N' : {bind term in term}) Φ :
+  M ≃(Φ) M' ; ∑ τ →
+  (∀ R, typingEnv_enter_abs (λ _, None) τ ⊢ N ≃(Φ ⊌ R) N' ; zero_freed_type α) →
+  open M in N ≃(Φ) open M' in N' ; α.
 Proof.
   intros HM HN.
-  intros θ θ' Himpl.
-  specialize (HM θ θ' Himpl) as (vM & vM' & HredsM & HredsM' & HM).
-  asimpl.
+  destruct HM as (vM & vM' & HredsM & HredsM' & HM).
   eapply logrel_closed_by_antireduction.
   {
-    eapply ctx_steps with (E := cpopen □ in N.[up θ]).
+    eapply ctx_steps with (E := cpopen □ in N).
     - try_apply.
     - repeat constructor.
   }
   {
-    eapply ctx_steps with (E := cpopen □ in N'.[up θ']).
+    eapply ctx_steps with (E := cpopen □ in N').
+    - try_apply.
+    - repeat constructor.
+  }
+  asimpl.
+  destruct vM as [| | | | | | | | | ρ package|],
+    vM' as [| | | | | | | | | ρ' package'|];
+  try (exfalso; assumption).
+  clear HredsM HredsM'.
+  clear M M'.
+  simpl in HM.
+  eapply logrel_closed_by_antireduction.
+  {
+    eapply rt_step.
+    eapply StepCtx with (E := □).
+    3, 4: reflexivity.
+    1: constructor.
+    constructor.
+    2: reflexivity.
+    destruct HM as [R Hrel].
+    eapply logrel_value_is_value_l; try_apply.
+  }
+  {
+    eapply rt_step.
+    eapply StepCtx with (E := □).
+    3, 4: reflexivity.
+    1: constructor.
+    constructor.
+    2: reflexivity.
+    destruct HM as [R Hrel].
+    eapply logrel_value_is_value_r; try_apply. 
+  }
+  asimpl.
+  destruct HM as [R HM].
+  specialize (HN R (scons package ids) (scons package' ids)).
+  fwd HN.
+  {
+    intros [|x] β.
+    - simpl. intros eq.
+      injection eq; clear eq; intros eq; symmetry in eq; subst.
+      assumption.
+    - simpl. intros eq. discriminate eq.
+  }
+  specialize (
+    logrel_update_logrel_zero_freed
+      Φ R (N.[package/]) (N'.[package'/]) α
+  ) as [H _].
+  apply H.
+  assumption.
+Qed.
+
+Lemma semantic_typing_open Γ τ α (M M' : term) (N N' : {bind term in term}) Φ :
+  Γ ⊢ M ≃(Φ) M' ; ∑ τ →
+  (∀ R,
+    typingEnv_enter_abs
+      (λ x, match Γ x with | Some β => Some (zero_freed_type β) | None => None end)
+      τ ⊢ N ≃(Φ ⊌ R) N' ; zero_freed_type α) →
+  Γ ⊢ open M in N ≃(Φ) open M' in N' ; α.
+Proof.
+  intros HM HN θ θ' Himpl.
+  specialize (HM θ θ' Himpl) as (vM & vM' & HredsM & HredsM' & HM).
+  eapply logrel_closed_by_antireduction.
+  asimpl.
+  {
+    eapply ctx_steps with (E := cpopen □ in _).
+    - try_apply.
+    - repeat constructor.
+  }
+  {
+    eapply ctx_steps with (E := cpopen □ in _).
     - try_apply.
     - repeat constructor.
   }
@@ -394,12 +584,25 @@ Proof.
       injection eq; clear eq; intros eq; symmetry in eq; subst.
       assumption.
     - simpl. intros eq.
-      specialize (Himpl x β eq). assumption.
+      destruct (Γ x) as [β'|] eqn:eqΓ.
+      2: {
+        discriminate eq.
+      }
+      injection eq; clear eq; intros eq; symmetry in eq; subst.
+      specialize (Himpl x β' eqΓ).
+      apply logrel_of_value_logrelvalue.
+      1: eapply logrel_value_is_value_l.
+      2: eapply logrel_value_is_value_r.
+      1, 2: try_apply.
+      eapply logrel_update_logrel_zero_freed.
+      apply logrelvalue_logrel.
+      assumption.
   }
-  assumption.
+  eapply logrel_update_logrel_zero_freed.
+  try_apply.
+Qed.
 
-
-Theorem typing_implies_logrel :
+Theorem logrel_fundamental :
   ∀ Γ Φ M τ,
     (Γ ⊢ M : τ) → Γ ⊢ M ≃( Φ ) M ; τ.
 Proof.
@@ -416,39 +619,19 @@ Proof.
     Γ M α β HtypM IHM |
     Γ τ M α HtypM IHM |
     Γ τ M N α HtypM IHM HtypN IHN
-  ].
-  - unfold logRel.
-    intros θ θ' Himpl.
-    simpl.
-    specialize (Himpl x τ eqenv).
-    apply logrelvalue_logrel.
-    assumption.
-  - intros θ θ' Himpl.
-    exists (mlλ body).[θ], (mlλ body).[θ'].
-    repeat split.
-    1, 2: apply rt_refl.
-    1, 2: admit.
-    intros v1 v2 Hrelv.
-    asimpl.
-    specialize (IH (v1 .: θ) (v2 .: θ')).
-    apply IH.
-    intros x τ eq.
-    destruct x as [|x'].
-    + simpl in *. injection eq; intro eq'; subst.
-      (* repeat split; try assumption.
-    + simpl. apply Himpl. simpl in eq. assumption.
-  - intros θ θ' Himpl.
-    eapply logRelValue_app; eauto.
-  - intros θ θ' Himpl. asimpl.
-    unfold closedLogRel.
-    exists mltrue, mltrue. repeat split; auto; apply rt_refl.
-  - intros θ θ' Himpl. asimpl.
-    unfold closedLogRel.
-    exists mlfalse, mlfalse. repeat split; auto; apply rt_refl.
-  - admit.
-  - admit.
-  - admit.
-  - admit.
-  - admit.
-  - admit. *)
-  Abort.
+  ] in Φ |- *.
+  - apply semantic_typing_var. auto.
+  - apply semantic_typing_fun; auto.
+    1, 2: specialize (typing_closes_term _ _ _ Htypbody) as Hclosed.
+    1, 2: intros x Hocc; specialize (Hclosed (S x) Hocc) as [τ eq]; simpl in eq.
+    1, 2: eauto.
+  - eapply semantic_typing_app; eauto.
+  - apply semantic_typing_true.
+  - apply semantic_typing_false.
+  - apply semantic_typing_if; auto.
+  - apply semantic_typing_pair; auto.
+  - eapply semantic_typing_fst; eauto.
+  - eapply semantic_typing_snd; eauto.
+  - apply semantic_typing_pack. eauto.
+  - eapply semantic_typing_open; eauto.
+Qed.
