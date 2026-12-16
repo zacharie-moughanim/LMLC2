@@ -461,6 +461,16 @@ Module MiniMLIR.
     repeat constructor.
   Qed.
 
+  Lemma toplevelred_red :
+    ∀ M M', M ⇒top M' → M ⇒ M'.
+  Proof.
+    intros M M' Hreds.
+    eapply StepCtx with (E := □).
+    3, 4: reflexivity.
+    - constructor.
+    - assumption.
+  Qed.
+
   (** HELPERS LEMMA ABOUT CONTEXTS *)
   Lemma pair_reduces_component_reduces :
     ∀ M N P,
@@ -1002,5 +1012,5 @@ Module MiniMLIR.
           rewrite eq in H.
           discriminate.
   Qed.
-
+  
 End MiniMLIR.

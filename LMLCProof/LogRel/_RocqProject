@@ -1,5 +1,6 @@
 -Q . LMLCProofLogRel
 ./MiniMLIR.v
+./MiniMLIR_confluence.v
 ./LogRel.v
 ./LogRelTyping.v
 ./ScottEncodings.v
