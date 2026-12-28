@@ -1,7 +1,8 @@
 -Q . LMLCProofLogRel
 ./MiniMLIR.v
-./MiniMLIR_confluence.v
+./MiniMLIRConfluence.v
 ./LogRel.v
 ./LogRelTyping.v
 ./ScottEncodings.v
 ./CustomTactics.v
+./CompilerIR.v

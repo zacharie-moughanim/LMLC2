@@ -5,6 +5,12 @@ Import Relation_Operators.
 From LMLCProofLogRel Require Import CustomTactics.
 
 Module MiniMLIR.
+  Inductive type : Type :=
+    | MLTBool : type
+    | MLTArrow : type → type → type
+    | MLTProd : type → type → type
+    | MLTVar : var → type
+    | MLTExists : {bind type in type} → type.
 
   Inductive term : Type :=
     | MLFun : {bind term in term} → term
@@ -16,14 +22,8 @@ Module MiniMLIR.
     | MLFst : term → term
     | MLSnd : term → term
     | MLPack : type → term → term 
-    | MLOpen : term → {bind term in term} → term 
-  with type : Type :=
-    | MLTBool : type
-    | MLTArrow : type → type → type
-    | MLTProd : type → type → type
-    | MLTVar : var → type
-    | MLTExists : {bind type in type} → type.
-
+    | MLOpen : term → {bind term in term} → term.
+  
   Infix "→T" := MLTArrow (at level 19, right associativity).
   Infix "×T" := MLTProd (at level 18, right associativity).
   Notation "'∑' τ" := (MLTExists τ) (at level 10).
@@ -175,6 +175,8 @@ Module MiniMLIR.
       | Some τ => Some (zero_freed_type τ)
       end.
   
+  Notation "∅" := (λ _, None).
+
   Reserved Notation "Γ '⊢' M ':' τ" (at level 20, M at next level, τ at next 
   level).
 
@@ -688,6 +690,15 @@ Module MiniMLIR.
       + firstorder.
   Qed.
 
+  Lemma substitution_on_closed_term :
+    ∀ M σ, closed_term M → M.[σ] = M.
+  Proof.
+    intros M σ Hclosed.
+    apply substitution_on_absent_variables_id.
+    intros n _.
+    apply Hclosed.
+  Qed.
+
   Lemma occurs_free_term_subst :
     ∀ M σ x y,
       occurs_free_term x M → (σ x = ids y) → occurs_free_term y M.[σ].
@@ -1013,4 +1024,190 @@ Module MiniMLIR.
           discriminate.
   Qed.
   
+  (* Lemma compositionality_of_typing :
+    ∀ Γ C M τ, Γ ⊢ C[M] : τ →
+      ∃ Γ' τ', Γ' ⊢ M : τ' ∧ ∀ N, Γ' ⊢ N : τ → Γ ⊢ C[N] : τ.
+  Proof.
+  intros Γ C M τ Htyp.
+    induction C as [
+    x Γ τ eqenv |
+    Γ α β body Htypbody IH |
+    Γ α β f arg Htypf IHf Htyparg IHarg |
+    Γ |
+    Γ |
+    Γ B M N τ HtypB IHB HtypM IHM HtypN IHN |
+    Γ M N α β HtypM IHM HtypN IHN |
+    Γ M α β HtypM IHM |
+    Γ M α β HtypM IHM |
+    Γ τ M α HtypM IHM |
+    Γ τ M N α HtypM IHM HtypN IHN
+  ] in Γ, C, τ |- *. *)
+  
+  Lemma typing_rename :
+    ∀ (Γ Δ : typingEnv) M τ (xi : var → var) σ,
+      (∀ x, σ x = mlvar (xi x)) →
+      (∀ x, Δ (xi x) = (Γ x)) →
+      Γ ⊢ M : τ →
+        Δ ⊢ M.[σ] : τ.
+  Proof.
+    intros Γ Δ M τ xi σ Hxi Henv Htyp.
+    induction Htyp as [
+      x Γ τ eqenv |
+      Γ α β body Htypbody IH |
+      Γ α β f arg Htypf IHf Htyparg IHarg |
+      Γ |
+      Γ |
+      Γ B M N τ HtypB IHB HtypM IHM HtypN IHN |
+      Γ M N α β HtypM IHM HtypN IHN |
+      Γ M α β HtypM IHM |
+      Γ M α β HtypM IHM |
+      Γ τ M α HtypM IHM |
+      Γ τ M N α HtypM IHM HtypN IHN
+    ] in Δ, σ, Henv, xi, Hxi |- *.
+    - simpl.
+      rewrite Hxi.
+      constructor. rewrite Henv.
+      assumption.
+    - simpl.
+      constructor.
+      eapply (IH (typingEnv_enter_abs Δ α)) with (xi := λ x, match x with 0 => 0 | S x' => S (xi x') end).
+      + intros [|x]; unfold up; simpl.
+        * simpl. cbv delta. simpl. reflexivity.
+        * rewrite Hxi. simpl. reflexivity.
+      + intros [|x].
+        * simpl. reflexivity.
+        * simpl. auto.
+    - simpl. eapply MLTypingApp; eauto.
+    - simpl. econstructor.
+    - simpl. econstructor.
+    - simpl. econstructor; eauto.
+    - simpl. econstructor; eauto.
+    - simpl. econstructor; eauto.
+    - simpl. econstructor; eauto.
+    - simpl. econstructor; eauto.
+    - simpl. econstructor; eauto.
+      eapply (IHN (typingEnv_enter_abs (zero_freed_typenv Δ) α)) with
+        (xi := λ x, match x with 0 => 0 | S x' => S (xi x') end).
+      + intros [|x]; unfold up; simpl.
+        * simpl. cbv delta. simpl. reflexivity.
+        * rewrite Hxi. simpl. reflexivity.
+      + intros [|x].
+        * simpl. reflexivity.
+        * simpl.
+          cbv [zero_freed_typenv].
+          rewrite Henv.
+          reflexivity.
+  Qed.
+
+
+
+  Lemma substitution_typing 
+  :
+    ∀ Γ M τ σ,
+      Γ ⊢ M : τ →
+      (∀ x α, Γ x = Some α → Γ ⊢ σ x : α) →
+      Γ ⊢ M.[σ] : τ.
+  Proof.
+    intros Γ M τ σ Htyp.
+    induction Htyp as [
+      x Γ τ eqenv |
+      Γ α β body Htypbody IH |
+      Γ α β f arg Htypf IHf Htyparg IHarg |
+      Γ |
+      Γ |
+      Γ B M N τ HtypB IHB HtypM IHM HtypN IHN |
+      Γ M N α β HtypM IHM HtypN IHN |
+      Γ M α β HtypM IHM |
+      Γ M α β HtypM IHM |
+      Γ τ M α HtypM IHM |
+      Γ τ M N α HtypM IHM HtypN IHN
+    ] in σ |- *; intros Hsubst.
+    - simpl.
+      specialize (Hsubst x τ eqenv).
+      assumption.
+    - simpl.
+      specialize (IH (up σ)).
+      constructor.
+      eapply IH.
+      intros x γ eq.
+      cbv [typingEnv_enter_abs] in eq.
+      destruct x as [|x'].
+      + injection eq; intros eq'; subst.
+        cbv [up ".:" ">>>"].
+        constructor.
+        simpl.
+        reflexivity.
+      + cbv [up ".:" ">>>"].
+        rewrite rename_subst.
+        eapply (typing_rename).
+        3: apply (Hsubst x'); assumption.
+        * intros x. tauto.
+        * intros x. tauto.
+    - simpl.
+      econstructor.
+      + apply (IHf σ).
+        intros x γ eq.
+        apply Hsubst; assumption.
+      + apply (IHarg σ).
+        intros x γ eq.
+        apply Hsubst; assumption.
+    - simpl. constructor.
+    - simpl; constructor.
+    - simpl.
+      econstructor.
+      + apply (IHB σ).
+        intros x γ eq.
+        apply Hsubst; assumption.
+      + apply (IHM σ).
+        intros x γ eq.
+        apply Hsubst; assumption.
+      + apply (IHN σ).
+        intros x γ eq.
+        apply Hsubst; assumption.
+    - simpl. econstructor.
+      + apply (IHM σ).
+        intros x γ eq.
+        apply Hsubst; assumption.
+      + apply (IHN σ).
+        intros x γ eq.
+        apply Hsubst; assumption.
+    - simpl. econstructor.
+      apply (IHM σ).
+      intros x γ eq.
+      apply Hsubst; assumption.
+    - simpl. econstructor.
+      apply (IHM σ).
+      intros x γ eq.
+      apply Hsubst; assumption.
+    - simpl. econstructor.
+      apply (IHM σ).
+      intros x γ eq.
+      apply Hsubst; assumption.
+    - simpl. econstructor.
+      + apply (IHM σ).
+        intros x γ eq.
+        apply Hsubst; assumption.
+      + apply (IHN (up σ)).
+        intros x γ eq.
+        destruct x as [|x'].
+        * simpl in eq.
+          injection eq; intros eq'; subst.
+          cbv [up ".:" ">>>"].
+          constructor.
+          simpl. reflexivity.
+        * cbv [up ".:" ">>>"].
+          simpl in eq.
+          rewrite rename_subst.
+          cbv [zero_freed_typenv] in eq.
+          destruct (Γ x') as [γ'|] eqn:eqlookup.
+          2: discriminate.
+          injection eq; intros eq'; subst.
+          eapply (typing_rename).
+          (* won't work, have to fetch the typing environment
+            within the location where the variable is; can't generalize
+            at the toplevel because of existentials... *)
+          admit.
+Admitted.
+
+
 End MiniMLIR.

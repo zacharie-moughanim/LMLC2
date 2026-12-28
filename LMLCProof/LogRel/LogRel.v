@@ -1,4 +1,4 @@
-From LMLCProofLogRel Require Import MiniMLIR.
+From LMLCProofLogRel Require Import MiniMLIR MiniMLIRConfluence.
 From Stdlib Require Import Utf8 Lia.
 From LMLCProofLogRel Require Import CustomTactics.
 
@@ -281,6 +281,44 @@ Module MiniMLLogRel.
     intros Φ v v' τ Hval Hval' (u & u' & Hreds & Hreds' & Hrel).
     specialize (value_normal_form_reds v Hval u Hreds) as eq.
     specialize (value_normal_form_reds v' Hval' u' Hreds') as eq'; subst.
+    assumption.
+  Qed.
+
+  Lemma logrel_reduce_l :
+    ∀ Φ M1 M2 N τ,
+      M1 ⇒* M2 → M1 ≃(Φ) N ; τ → M2 ≃(Φ) N ; τ.
+  Proof.
+    intros * Hreds (vM & vN & HredsM & HredsN & Hrel).
+    exists vM, vN.
+    repeat split; auto.
+    specialize (logrel_value_is_value_l _ _ _ _ Hrel) as Hval.
+    specialize (bigstep_confluence M1 M2 vM Hreds HredsM) as (U & HredsU & HredsU').
+    specialize (value_normal_form_reds _ Hval _ HredsU') as eq; subst.
+    assumption.
+  Qed.
+
+  Lemma logrel_reduce_r :
+    ∀ Φ M1 M2 N τ,
+      M1 ⇒* M2 → N ≃(Φ) M1 ; τ → N ≃(Φ) M2 ; τ.
+  Proof.
+    intros * Hreds (vN & vM & HredsN & HredsM & Hrel).
+    exists vN, vM.
+    repeat split; auto.
+    specialize (logrel_value_is_value_r _ _ _ _ Hrel) as Hval.
+    specialize (bigstep_confluence M1 M2 vM Hreds HredsM) as (U & HredsU & HredsU').
+    specialize (value_normal_form_reds _ Hval _ HredsU') as eq; subst.
+    assumption.
+  Qed.
+
+  Lemma logrel_reduce :
+    ∀ Φ M1 M2 N1 N2 τ,
+      M1 ⇒* M2 → N1 ⇒* N2 → M1 ≃(Φ) N1 ; τ → M2 ≃(Φ) N2 ; τ.
+  Proof.
+    intros Φ M1 M2 N1 N2 τ Hreds1 Hreds2 Hrel.
+    eapply logrel_reduce_l.
+    1: try_apply.
+    eapply logrel_reduce_r.
+    2: try_apply.
     assumption.
   Qed.
 

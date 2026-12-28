@@ -459,71 +459,6 @@ Proof.
     + simpl. tauto.
 Qed.
 
-Lemma closed_semantic_typing_open τ α (M M' : term) (N N' : {bind term in term}) Φ :
-  M ≃(Φ) M' ; ∑ τ →
-  (∀ R, typingEnv_enter_abs (λ _, None) τ ⊢ N ≃(Φ ⊌ R) N' ; zero_freed_type α) →
-  open M in N ≃(Φ) open M' in N' ; α.
-Proof.
-  intros HM HN.
-  destruct HM as (vM & vM' & HredsM & HredsM' & HM).
-  eapply logrel_closed_by_antireduction.
-  {
-    eapply ctx_steps with (E := cpopen □ in N).
-    - try_apply.
-    - repeat constructor.
-  }
-  {
-    eapply ctx_steps with (E := cpopen □ in N').
-    - try_apply.
-    - repeat constructor.
-  }
-  asimpl.
-  destruct vM as [| | | | | | | | | ρ package|],
-    vM' as [| | | | | | | | | ρ' package'|];
-  try (exfalso; assumption).
-  clear HredsM HredsM'.
-  clear M M'.
-  simpl in HM.
-  eapply logrel_closed_by_antireduction.
-  {
-    eapply rt_step.
-    eapply StepCtx with (E := □).
-    3, 4: reflexivity.
-    1: constructor.
-    constructor.
-    2: reflexivity.
-    destruct HM as [R Hrel].
-    eapply logrel_value_is_value_l; try_apply.
-  }
-  {
-    eapply rt_step.
-    eapply StepCtx with (E := □).
-    3, 4: reflexivity.
-    1: constructor.
-    constructor.
-    2: reflexivity.
-    destruct HM as [R Hrel].
-    eapply logrel_value_is_value_r; try_apply. 
-  }
-  asimpl.
-  destruct HM as [R HM].
-  specialize (HN R (scons package ids) (scons package' ids)).
-  fwd HN.
-  {
-    intros [|x] β.
-    - simpl. intros eq.
-      injection eq; clear eq; intros eq; symmetry in eq; subst.
-      assumption.
-    - simpl. intros eq. discriminate eq.
-  }
-  specialize (
-    logrel_update_logrel_zero_freed
-      Φ R (N.[package/]) (N'.[package'/]) α
-  ) as [H _].
-  apply H.
-  assumption.
-Qed.
-
 Lemma semantic_typing_open Γ τ α (M M' : term) (N N' : {bind term in term}) Φ :
   Γ ⊢ M ≃(Φ) M' ; ∑ τ →
   (∀ R,
@@ -601,7 +536,74 @@ Proof.
   eapply logrel_update_logrel_zero_freed.
   try_apply.
 Qed.
-
+(*
+(* NOTE: is a consequence of previous lemmas [probably with additional
+  lemmas on substitution]*)
+Lemma closed_semantic_typing_open τ α (M M' : term) (N N' : {bind term in term}) Φ :
+  M ≃(Φ) M' ; ∑ τ →
+  (∀ R, typingEnv_enter_abs (λ _, None) τ ⊢ N ≃(Φ ⊌ R) N' ; zero_freed_type α) →
+  open M in N ≃(Φ) open M' in N' ; α.
+Proof.
+  intros HM HN.
+  destruct HM as (vM & vM' & HredsM & HredsM' & HM).
+  eapply logrel_closed_by_antireduction.
+  {
+    eapply ctx_steps with (E := cpopen □ in N).
+    - try_apply.
+    - repeat constructor.
+  }
+  {
+    eapply ctx_steps with (E := cpopen □ in N').
+    - try_apply.
+    - repeat constructor.
+  }
+  asimpl.
+  destruct vM as [| | | | | | | | | ρ package|],
+    vM' as [| | | | | | | | | ρ' package'|];
+  try (exfalso; assumption).
+  clear HredsM HredsM'.
+  clear M M'.
+  simpl in HM.
+  eapply logrel_closed_by_antireduction.
+  {
+    eapply rt_step.
+    eapply StepCtx with (E := □).
+    3, 4: reflexivity.
+    1: constructor.
+    constructor.
+    2: reflexivity.
+    destruct HM as [R Hrel].
+    eapply logrel_value_is_value_l; try_apply.
+  }
+  {
+    eapply rt_step.
+    eapply StepCtx with (E := □).
+    3, 4: reflexivity.
+    1: constructor.
+    constructor.
+    2: reflexivity.
+    destruct HM as [R Hrel].
+    eapply logrel_value_is_value_r; try_apply. 
+  }
+  asimpl.
+  destruct HM as [R HM].
+  specialize (HN R (scons package ids) (scons package' ids)).
+  fwd HN.
+  {
+    intros [|x] β.
+    - simpl. intros eq.
+      injection eq; clear eq; intros eq; symmetry in eq; subst.
+      assumption.
+    - simpl. intros eq. discriminate eq.
+  }
+  specialize (
+    logrel_update_logrel_zero_freed
+      Φ R (N.[package/]) (N'.[package'/]) α
+  ) as [H _].
+  apply H.
+  assumption.
+Qed.
+*)
 Theorem logrel_fundamental :
   ∀ Γ Φ M τ,
     (Γ ⊢ M : τ) → Γ ⊢ M ≃( Φ ) M ; τ.

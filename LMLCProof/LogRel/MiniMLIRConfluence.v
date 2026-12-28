@@ -1,6 +1,8 @@
 From LMLCProofLogRel Require Import MiniMLIR CustomTactics.
 From Stdlib Require Import Utf8 Lia.
 Import MiniMLIR.
+From Stdlib Require Import Relations.Relation_Definitions.
+Import Relation_Operators.
 
 Ltac invert_evalContext :=
   match goal with
@@ -566,4 +568,55 @@ Proof.
       eexists; split.
       all: eapply (ctx_step (cpopen □ in _)); [try_apply|].
       all: repeat constructor.
+Qed.
+
+Lemma bigstep_confluence :
+  ∀ M M1 M2, M ⇒* M1 → M ⇒* M2 → (∃ U, (M1 ⇒* U) ∧ (M2 ⇒* U)).
+Proof.
+  intros M M1 M2 Hreds1.
+  induction Hreds1 as [
+    M M1 Hstep |
+    M |
+    M M' M1 Hreds1 IH Hreds1' IH'
+  ] in M2 |- *; intros Hreds2.
+  - assert (∃ U, (M1 ⇒* U) ∧ (M2 = U ∨ (M2 ⇒ U))) as (U & Hreds2' & [Heq2|Hreds2'']).
+    {
+      induction Hreds2 as [
+        M M2 Hstep' |
+        M |
+        M M' M2 Hreds2 IH Hreds2' IH'
+      ] in M1, Hstep.
+      - specialize (confluence M M1 M2 Hstep Hstep') as
+        [eq | (U & Hreds1 & Hreds2)].
+        + subst. exists M2. split.
+          * apply rt_refl.
+          * left; reflexivity.
+        + exists U. split.
+          * apply rt_step; auto.
+          * right; assumption.
+      - exists M1.
+        split.
+        + apply rt_refl.
+        + right. assumption.
+      - specialize (IH _ Hstep) as (U & HredsU1 & [HeqU2 | HredsU2]).
+        + subst. exists M2.
+          split.
+          * eapply rt_trans; try_apply.
+          * left; reflexivity.
+        + specialize (IH' _ HredsU2) as (V & HredsV1 & [eqV2|HredsV2]).
+          * exists V. split; auto.
+            eapply rt_trans; try_apply.
+          * exists V. split; auto.
+            eapply rt_trans; try_apply.
+    }
+    + exists U. split; auto. subst; apply rt_refl.
+    + exists U. split; auto. apply rt_step; auto.
+  - exists M2.
+    split; auto.
+    apply rt_refl.
+  - specialize (IH M2 Hreds2) as (U & HredsU1 & HredsU2).
+    specialize (IH' U HredsU1) as (V & HredsV1 & HredsV2).
+    exists V.
+    split; firstorder.
+    eapply rt_trans; try_apply.
 Qed.
